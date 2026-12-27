@@ -1,0 +1,14 @@
+# Local credentials, tokens, keys & runtime state (NEVER commit!)
+accounts.json
+keys.json
+config.json
+stats.json
+
+# Logs
+proxy.log
+*.log
+
+# Dependencies & OS files
+node_modules/
+.DS_Store
+Thumbs.db

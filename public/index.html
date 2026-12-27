@@ -1,0 +1,2210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NeuMate Proxy · 反向代理管理台</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e5e9f2;
+    --text: #0f172a;
+    --text-2: #475569;
+    --text-3: #94a3b8;
+    --primary: #5b5ce6;
+    --primary-hover: #494ad4;
+    --primary-soft: rgba(91, 92, 230, 0.1);
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.12);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.12);
+    --blue: #3b82f6;
+    --blue-soft: rgba(59, 130, 246, 0.12);
+    --purple: #8b5cf6;
+    --purple-soft: rgba(139, 92, 246, 0.12);
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 16px rgba(15, 23, 42, 0.04);
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #182235;
+    --border: #1f2a40;
+    --text: #f1f5f9;
+    --text-2: #94a3b8;
+    --text-3: #64748b;
+    --primary: #7c7eff;
+    --primary-hover: #6c6ef5;
+    --primary-soft: rgba(124, 126, 255, 0.15);
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+
+  .app { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 236px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+  }
+  .brand {
+    padding: 20px 18px 16px; display: flex; align-items: center; gap: 11px; border-bottom: 1px solid var(--border);
+  }
+  .brand-logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #5b5ce6, #8b5cf6 60%, #3b82f6);
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px;
+    box-shadow: 0 4px 12px rgba(91, 92, 230, 0.35);
+  }
+  .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 11px; color: var(--text-3); }
+
+  .nav { padding: 12px 10px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px;
+    border: none; background: transparent; color: var(--text-2); cursor: pointer; font-size: 13.5px;
+    font-weight: 500; text-align: left; transition: all 0.15s ease; width: 100%;
+  }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .nav-badge {
+    margin-left: auto; font-size: 11px; padding: 1px 7px; border-radius: 99px;
+    background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border);
+  }
+  .nav-item.active .nav-badge { background: var(--primary); color: #fff; border-color: transparent; }
+
+  .sidebar-footer {
+    padding: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 9px;
+    background: var(--surface-2); border: 1px solid var(--border); font-size: 12px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot.online { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  .dot.offline { background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+
+  .footer-actions { display: flex; gap: 6px; }
+
+  /* Main */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    height: 60px; background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 26px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .topbar-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .content { padding: 22px 26px 40px; max-width: 1280px; width: 100%; margin: 0 auto; }
+  .page { display: none; animation: fadeIn 0.16s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Components */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 18px;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px;
+  }
+  .card-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .card-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 18px; }
+  @media (max-width: 1020px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .sidebar { display: none; } .content { padding: 16px; } }
+
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 12px; color: var(--text-2); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .kpi-value { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-3); margin-top: 4px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s ease; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  [data-theme="dark"] .btn:hover { border-color: #334155; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .btn-danger { color: var(--red); border-color: rgba(239, 68, 68, 0.35); background: var(--red-soft); }
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+  .btn-xs { padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .badge-green { background: var(--green-soft); color: var(--green); }
+  .badge-amber { background: var(--amber-soft); color: #d97706; }
+  [data-theme="dark"] .badge-amber { color: #fbbf24; }
+  .badge-red { background: var(--red-soft); color: var(--red); }
+  .badge-blue { background: var(--blue-soft); color: var(--blue); }
+  .badge-purple { background: var(--purple-soft); color: var(--purple); }
+  .badge-gray { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+
+  /* Upstream Hero Banner */
+  .hero-banner {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    padding: 16px 20px; border-radius: var(--radius); margin-bottom: 18px;
+    background: linear-gradient(135deg, rgba(91,92,230,0.08), rgba(59,130,246,0.06));
+    border: 1px solid rgba(91,92,230,0.22);
+  }
+  .hero-left { display: flex; align-items: center; gap: 14px; }
+  .hero-avatar {
+    width: 44px; height: 44px; border-radius: 12px; background: var(--primary); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 17px;
+  }
+
+  /* Copy field */
+  .endpoint-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 9px; background: var(--surface-2);
+    border: 1px solid var(--border); margin-bottom: 10px;
+  }
+  .endpoint-row:last-child { margin-bottom: 0; }
+  .endpoint-label { font-size: 11.5px; color: var(--text-3); margin-bottom: 2px; }
+  .endpoint-url { font-family: var(--mono); font-size: 12.5px; color: var(--text); word-break: break-all; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 10px 12px; font-size: 11.5px; font-weight: 600; color: var(--text-3);
+    border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-2); }
+  .mono { font-family: var(--mono); font-size: 12.2px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab {
+    padding: 6px 13px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text-2); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s;
+  }
+  .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Switch */
+  .switch { position: relative; display: inline-block; width: 36px; height: 20px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+    border-radius: 99px; transition: 0.2s;
+  }
+  [data-theme="dark"] .slider { background: #334155; }
+  .slider:before {
+    content: ""; position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px;
+    background: #fff; border-radius: 50%; transition: 0.2s;
+  }
+  .switch input:checked + .slider { background: var(--primary); }
+  .switch input:checked + .slider:before { transform: translateX(16px); }
+
+  /* Inputs */
+  .input, .select, .textarea {
+    width: 100%; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); font-size: 13px; font-family: inherit;
+    outline: none; transition: border-color 0.15s;
+  }
+  .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; color: var(--text-2); }
+  .form-hint { font-size: 11.5px; color: var(--text-3); margin-top: 4px; }
+
+  /* Code block */
+  .code-box {
+    position: relative; background: #0f172a; color: #e2e8f0; border-radius: 10px;
+    padding: 14px 16px; font-family: var(--mono); font-size: 12.3px; line-height: 1.6;
+    overflow-x: auto; white-space: pre; margin-top: 8px;
+  }
+  .code-copy {
+    position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.12);
+    color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px;
+    padding: 4px 9px; font-size: 11.5px; cursor: pointer;
+  }
+  .code-copy:hover { background: rgba(255,255,255,0.22); }
+
+  /* Bar chart */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12.5px; }
+  .bar-label { width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+  .bar-track { flex: 1; height: 9px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #3b82f6); border-radius: 99px; transition: width 0.3s; }
+  .bar-val { width: 110px; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 12px; }
+
+  /* Playground */
+  .chat-box {
+    height: 430px; overflow-y: auto; padding: 14px; background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; gap: 12px;
+    margin-bottom: 12px;
+  }
+  .msg { max-width: 86%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
+  .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 3px; }
+  .msg.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
+  .thinking-box {
+    margin-bottom: 8px; padding: 8px 10px; border-radius: 8px;
+    background: var(--surface-2); border-left: 3px solid var(--purple); font-size: 12px; color: var(--text-2);
+  }
+  .thinking-box summary { cursor: pointer; font-weight: 600; color: var(--purple); }
+  .msg-meta { font-size: 11px; color: var(--text-3); margin-top: 6px; }
+
+  /* Alias editor */
+  .alias-row { display: grid; grid-template-columns: 1fr 24px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(3px);
+    display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); animation: fadeIn 0.15s ease;
+  }
+  .modal-header {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title { font-size: 15.5px; font-weight: 700; }
+  .modal-body { padding: 18px 20px; }
+  .modal-footer {
+    padding: 14px 20px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 10px;
+  }
+  .chip-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+    font-size: 12px; font-family: var(--mono); cursor: pointer; user-select: none; transition: all 0.12s;
+  }
+  .chip.selected { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .quota-bar { height: 6px; width: 110px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 4px; border: 1px solid var(--border); }
+  .quota-fill { height: 100%; background: var(--primary); border-radius: 99px; }
+  .quota-fill.warn { background: var(--amber); }
+  .quota-fill.danger { background: var(--red); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 22px; right: 22px; background: #0f172a; color: #fff;
+    padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25); opacity: 0; pointer-events: none;
+    transform: translateY(10px); transition: all 0.2s; z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">N</div>
+      <div>
+        <div class="brand-title">NeuMate Proxy</div>
+        <div class="brand-sub">本地反向代理管理台</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        概览仪表盘
+      </button>
+      <button class="nav-item" data-page="accounts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        账号池与额度
+        <span class="nav-badge" id="navAccCount">-</span>
+      </button>
+      <button class="nav-item" data-page="keys">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        API 令牌
+        <span class="nav-badge" id="navKeyCount">1</span>
+      </button>
+      <button class="nav-item" data-page="models">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        模型广场
+        <span class="nav-badge" id="navModelCount">-</span>
+      </button>
+      <button class="nav-item" data-page="playground">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        在线对话测试
+      </button>
+      <button class="nav-item" data-page="clients">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        客户端接入
+      </button>
+      <button class="nav-item" data-page="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        实时日志
+        <span class="nav-badge" id="navLogCount">0</span>
+      </button>
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        网关设置
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="status-pill">
+        <span class="dot offline" id="sideDot"></span>
+        <div style="min-width:0;">
+          <div id="sideStatus" style="font-weight:600;line-height:1.2;">检测中...</div>
+          <div id="sidePort" style="font-size:11px;color:var(--text-3);font-family:var(--mono);">-</div>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <button class="btn btn-sm" style="flex:1;" id="btnTheme" title="切换深色/浅色主题">🌓 主题</button>
+        <button class="btn btn-sm" style="flex:1;" id="btnSideRediscover" title="重新探测 NeuMate 端口">🔄 重连</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <span id="pageTitle">概览仪表盘</span>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-gray mono" id="topProxyAddr">127.0.0.1:18765</span>
+        <button class="btn btn-sm" onclick="copyText(state.overview?.listen?.openaiBaseUrl || 'http://127.0.0.1:18765/v1', '已复制 OpenAI Base URL')">📋 复制 OpenAI 地址</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- ==================== DASHBOARD ==================== -->
+      <section class="page active" id="page-dashboard">
+        <div class="hero-banner">
+          <div class="hero-left">
+            <div class="hero-avatar" id="heroAvatar">N</div>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-weight:700;font-size:15.5px;" id="heroName">NeuMate 网关</span>
+                <span class="badge badge-purple" id="heroTenant">企业版</span>
+                <span class="badge badge-green" id="heroState">在线</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-2);margin-top:3px;" id="heroSub">
+                正在检测本地 NeuMate (dumate-main-server) 端口...
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btnDashRefreshCredits">🔄 刷新额度点</button>
+            <button class="btn btn-sm" onclick="switchPage('accounts')">👥 账号池管理</button>
+            <button class="btn btn-primary btn-sm" onclick="switchPage('playground')">💬 测试对话</button>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="kpi">
+            <div class="kpi-label"><span>可用资源点（池汇总）</span><span class="badge badge-green" id="kpiPoolHealth">-</span></div>
+            <div class="kpi-value" id="kpiCredits">-</div>
+            <div class="kpi-sub" id="kpiCreditsSub">总额 - · 今日消耗 -</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label"><span>累计请求</span><span id="kpiSuccessRate">-</span></div>
+            <div class="kpi-value" id="kpiRequests">0</div>
+            <div class="kpi-sub" id="kpiReqSub">成功 0 · 失败 0 · 并发 0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label"><span>累计 Token</span><span>含思考</span></div>
+            <div class="kpi-value" id="kpiTokens">0</div>
+            <div class="kpi-sub" id="kpiTokenSub">输入 0 · 输出 0 · 思考 0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label"><span>模型 &amp; 运行时长</span><span class="badge badge-purple" id="kpiHiddenBadge">含隐藏</span></div>
+            <div class="kpi-value" id="kpiModels">0</div>
+            <div class="kpi-sub" id="kpiUptimeSub">已运行 0m · 免密钥</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">🔗 本地接入端点</div>
+                <div class="card-sub">同时支持 OpenAI 协议与 Anthropic (Claude Code) 协议</div>
+              </div>
+            </div>
+            <div class="endpoint-row">
+              <div style="min-width:0;">
+                <div class="endpoint-label">OpenAI Compatible Base URL</div>
+                <div class="endpoint-url" id="epOpenAI">http://127.0.0.1:18765/v1</div>
+              </div>
+              <button class="btn btn-xs" onclick="copyText($('epOpenAI').textContent)">复制</button>
+            </div>
+            <div class="endpoint-row">
+              <div style="min-width:0;">
+                <div class="endpoint-label">Anthropic Messages Base URL (Claude Code)</div>
+                <div class="endpoint-url" id="epAnthropic">http://127.0.0.1:18765</div>
+              </div>
+              <button class="btn btn-xs" onclick="copyText($('epAnthropic').textContent)">复制</button>
+            </div>
+            <div class="endpoint-row">
+              <div style="min-width:0;">
+                <div class="endpoint-label">当前可用 API 令牌</div>
+                <div class="endpoint-url" id="epApiKey">加载中...</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-xs" onclick="copyText(state.overview?.apiKey || 'sk-neumate', '已复制令牌')">复制</button>
+                <button class="btn btn-xs" onclick="switchPage('keys')">管理令牌</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">📊 模型调用分布</div>
+                <div class="card-sub">按模型统计累计请求次数与 Token 消耗</div>
+              </div>
+              <button class="btn btn-xs" id="btnResetStats">重置统计</button>
+            </div>
+            <div id="modelChart">
+              <div style="color:var(--text-3);font-size:13px;padding:24px 0;text-align:center;">暂无调用记录，去「在线对话测试」发一条试试吧</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ACCOUNTS POOL & QUOTA ==================== -->
+      <section class="page" id="page-accounts">
+        <div class="grid-4">
+          <div class="kpi">
+            <div class="kpi-label"><span>池总可用资源点</span><span class="badge badge-green" id="accKpiPct">-</span></div>
+            <div class="kpi-value" id="accKpiRemaining">-</div>
+            <div class="kpi-sub" id="accKpiTotalSub">总额 - · 累计已用 -</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label"><span>今日消耗点数</span><span id="accKpiTodayCalls">0 次</span></div>
+            <div class="kpi-value" id="accKpiToday">0</div>
+            <div class="kpi-sub" id="accKpiMonthSub">本月消耗 0 点 (0 次)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label"><span>账号池健康度</span><span id="accKpiWarn"></span></div>
+            <div class="kpi-value" id="accKpiHealthy">0 / 0</div>
+            <div class="kpi-sub" id="accKpiStatusSub">冷却 0 · 过期 0 · 低额度 0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label"><span>直连运行模式</span><span class="badge badge-purple">免开客户端</span></div>
+            <div class="kpi-value" style="font-size:17px;line-height:36px;" id="accKpiStrategy">轮询</div>
+            <div class="kpi-sub">429/5xx 自动熔断并故障转移</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <div class="card-title">⚖️ 调度策略与熔断保护</div>
+              <div class="card-sub">账号池直连上游网关并自动续期 Token，即使关闭 NeuMate 客户端也能持续轮询与监控资源点（每分钟自动刷新额度）</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btnRefreshAllCredits">🔄 刷新全部额度</button>
+              <button class="btn btn-sm" id="btnSyncLocalAccounts">📥 同步本机 NeuMate</button>
+              <button class="btn btn-primary btn-sm" id="btnOpenAddAccount">+ 添加新账号</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;">
+            <div>
+              <label class="form-label">轮询调度策略</label>
+              <select class="select" id="poolStrategy">
+                <option value="round_robin">轮询 (Round-Robin)</option>
+                <option value="weighted">加权轮询 (Weighted)</option>
+                <option value="highest_credits">剩余额度优先 (Highest Credits)</option>
+                <option value="least_used">最少调用优先 (Least Used)</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">429/异常熔断冷却（秒）</label>
+              <input class="input mono" id="poolCooldown" type="number" min="5" max="3600" value="60" />
+            </div>
+            <div>
+              <label class="form-label">低额度自动跳过阈值（点数）</label>
+              <input class="input mono" id="poolMinCredits" type="number" min="0" value="50" />
+            </div>
+            <div>
+              <button class="btn btn-primary" style="width:100%;" id="btnSavePoolSettings">💾 应用调度策略</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">👥 账号池明细与实时额度点监控</div>
+              <div class="card-sub">支持同时纳管多个东北大学 / 企业版账号，在 NeuMate 切换账号后点「同步本机 NeuMate」或直接粘贴浏览器 Cookie 添加</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>启用</th>
+                  <th>账号 / 所属</th>
+                  <th>状态</th>
+                  <th>实时可用资源点</th>
+                  <th>今日 / 本月消耗</th>
+                  <th>权重 / 转发统计</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="accountsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== API KEYS (NewAPI / Sub2API Style) ==================== -->
+      <section class="page" id="page-keys">
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <label class="switch">
+              <input type="checkbox" id="toggleRequireKey" />
+              <span class="slider"></span>
+            </label>
+            <div>
+              <div style="font-weight:700;font-size:14px;">严格令牌鉴权模式 <span class="badge badge-gray" id="authModeBadge">未开启</span></div>
+              <div class="card-sub">开启后，所有 <code>/v1/*</code> 请求必须携带下方已启用、未过期且未超额的令牌；关闭时仍对携带的令牌独立计费与限流</div>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btnOpenCreateKey">+ 创建新令牌</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <div class="card-title">🔑 API 令牌列表</div>
+              <div class="card-sub">支持自定义创建多个 Key、独立设置 Token 额度上限、模型白名单、过期时间与一键吊销</div>
+            </div>
+            <input class="input" id="keySearch" placeholder="搜索令牌名称或备注..." style="width:200px;padding:6px 10px;" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>启用</th>
+                  <th>名称 / 备注</th>
+                  <th>API Key</th>
+                  <th>已用 / 额度</th>
+                  <th>模型权限</th>
+                  <th>有效期 / 最近使用</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="keysTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODELS ==================== -->
+      <section class="page" id="page-models">
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <div class="card-title">🧩 模型广场与连通性检测</div>
+              <div class="card-sub">除 NeuMate UI 展示的 5 个模型外，已额外解锁 DeepSeek-V4 Pro、Kimi-K3.1 Pro、豆包 Seed 等隐藏可用模型</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input class="input" id="modelSearch" placeholder="搜索模型 ID..." style="width:180px;padding:6px 10px;" />
+              <button class="btn btn-primary btn-sm" id="btnBatchTest">⚡ 一键批量测速</button>
+            </div>
+          </div>
+
+          <div class="tabs" id="modelTabs">
+            <button class="tab active" data-filter="verified">全部已验证</button>
+            <button class="tab" data-filter="ui">UI 官方模型</button>
+            <button class="tab" data-filter="hidden">🔓 隐藏解锁</button>
+            <button class="tab" data-filter="auto">智能路由</button>
+            <button class="tab" data-filter="all">全部原始配置</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>启用</th>
+                  <th>模型 ID（点击复制）</th>
+                  <th>标签 / 能力</th>
+                  <th>上下文 / 输出</th>
+                  <th>测试状态</th>
+                  <th style="text-align:right;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="modelsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PLAYGROUND ==================== -->
+      <section class="page" id="page-playground">
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div class="card-title">💬 在线对话测试</div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select class="select" id="pgProtocol" style="width:130px;">
+                <option value="openai">OpenAI 协议</option>
+                <option value="anthropic">Anthropic 协议</option>
+              </select>
+              <select class="select" id="pgModel" style="width:220px;"></select>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-2);cursor:pointer;">
+                <input type="checkbox" id="pgStream" checked /> 流式
+              </label>
+              <button class="btn btn-sm" id="btnPgClear">清空对话</button>
+            </div>
+          </div>
+
+          <div class="chat-box" id="chatBox">
+            <div style="color:var(--text-3);text-align:center;margin:auto;font-size:13px;">
+              选择上方模型，输入消息即可直接测试反向代理链路（支持流式与思考过程展示）
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;">
+            <input class="input" id="pgInput" placeholder="输入测试消息，按 Enter 发送..." />
+            <button class="btn btn-primary" id="btnPgSend" style="padding:8px 20px;">发送</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CLIENTS ==================== -->
+      <section class="page" id="page-clients">
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <div class="card-title">🔌 主流客户端一键配置</div>
+              <div class="card-sub">选择下方任意 API 令牌，所有接入代码自动同步该令牌与端口</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;color:var(--text-2);font-weight:600;">使用令牌：</span>
+              <select class="select" id="clientKeySelect" style="width:230px;"></select>
+              <button class="btn btn-primary btn-sm" onclick="openKeyModal(null)">+ 新建令牌</button>
+            </div>
+          </div>
+
+          <div class="tabs" id="clientTabs">
+            <button class="tab active" data-client="claudecode">Claude Code</button>
+            <button class="tab" data-client="cherrystudio">Cherry Studio / Chatbox</button>
+            <button class="tab" data-client="cline">Cline / Roo Code / Cursor</button>
+            <button class="tab" data-client="opencode">OpenCode</button>
+            <button class="tab" data-client="python">Python / cURL</button>
+          </div>
+
+          <div id="clientGuideContent"></div>
+        </div>
+      </section>
+
+      <!-- ==================== LOGS ==================== -->
+      <section class="page" id="page-logs">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📜 实时调用日志</div>
+              <div class="card-sub">保留最近 150 条请求记录，每 3 秒自动刷新</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" id="btnToggleLogPoll">⏸ 暂停刷新</button>
+              <button class="btn btn-sm btn-danger" id="btnClearLogs">🗑 清空日志</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>令牌</th>
+                  <th>调度账号</th>
+                  <th>协议</th>
+                  <th>请求模型 → 真实后端模型</th>
+                  <th>模式</th>
+                  <th>状态</th>
+                  <th>耗时</th>
+                  <th>Tokens</th>
+                </tr>
+              </thead>
+              <tbody id="logsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS ==================== -->
+      <section class="page" id="page-settings">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">⚙️ 基础与安全设置</div>
+                <div class="card-sub">API Key 与模型配置保存后立即生效；修改端口或监听地址需重启网关</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">监听地址</label>
+              <select class="select" id="cfgHost">
+                <option value="127.0.0.1">仅本机访问 (127.0.0.1)</option>
+                <option value="0.0.0.0">局域网共享 (0.0.0.0)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">监听端口</label>
+              <input class="input mono" id="cfgPort" type="number" min="1024" max="65535" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">代理访问 API Key（留空表示不校验，任意 Key 均可访问）</label>
+              <div style="display:flex;gap:8px;">
+                <input class="input mono" id="cfgApiKey" placeholder="留空免鉴权，或点击右侧生成" />
+                <button class="btn btn-sm" id="btnGenKey">🎲 生成</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">默认模型</label>
+              <select class="select" id="cfgDefaultModel"></select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">🤖 Claude Code 模型映射</div>
+                <div class="card-sub">当 Claude Code 请求 Claude 系列模型时，自动路由到以下 NeuMate 模型</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Claude Opus 系列 →</label>
+              <select class="select" id="cfgClaudeOpus"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Claude Sonnet / 默认系列 →</label>
+              <select class="select" id="cfgClaudeSonnet"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Claude Haiku（快速任务）→</label>
+              <select class="select" id="cfgClaudeHaiku"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏷️ 自定义模型别名映射</div>
+              <div class="card-sub">适配写死模型名的客户端（例如将 gpt-4o 映射到 qwen4-max，o3 映射到 deepseek-v4-pro）</div>
+            </div>
+            <button class="btn btn-sm" id="btnAddAlias">+ 添加别名</button>
+          </div>
+          <div id="aliasList"></div>
+          <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:10px;">
+            <button class="btn btn-primary" id="btnSaveConfig">💾 保存所有设置</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Add / Edit Account Modal -->
+<div class="modal-backdrop" id="accModalBackdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="accModalTitle">添加账号到轮询池</div>
+      <button class="btn btn-xs" onclick="closeAccModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="amId" />
+      <div class="card" style="background:var(--surface-2);padding:12px 14px;margin-bottom:14px;box-shadow:none;">
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">💡 两种快速导入多账号的方式</div>
+        <div style="font-size:12px;color:var(--text-2);line-height:1.6;">
+          <b>方式一（最省事）</b>：在 NeuMate 客户端里切换登录第 2/3 个账号后，直接点页面上的「📥 同步本机 NeuMate」即可自动解密并入池。<br/>
+          <b>方式二（粘贴 Cookie）</b>：浏览器打开 <code>https://neu.dumate.cn</code> 登录后，按 F12 → Application/网络 → 复制 <code>dumate_enterprise_sessionid</code> 的值或整串 Cookie 粘贴到下方。
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" id="amCookieLabel">会话 Cookie（必填，支持完整 Cookie、JSON 数组或仅 dumate_enterprise_sessionid 值）</label>
+        <textarea class="textarea mono" id="amCookie" rows="3" placeholder="dumate_enterprise_sessionid=xxxx... 或直接粘贴浏览器请求头里的整串 Cookie"></textarea>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;">
+        <div class="form-group">
+          <label class="form-label">显示名称（留空自动读取真实姓名）</label>
+          <input class="input" id="amName" placeholder="留空自动拉取" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">调度权重 (1-10)</label>
+          <input class="input mono" id="amWeight" type="number" min="1" max="10" value="1" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">企业域地址</label>
+        <input class="input mono" id="amBaseUrl" value="https://neu.dumate.cn" />
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">备注（可选）</label>
+        <input class="input" id="amNote" placeholder="例如：小号 / 舍友账号 / 实验室账号" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeAccModal()">取消</button>
+      <button class="btn btn-primary" id="btnAmSubmit">校验并保存账号</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create / Edit Key Modal -->
+<div class="modal-backdrop" id="keyModalBackdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="keyModalTitle">创建新 API 令牌</div>
+      <button class="btn btn-xs" onclick="closeKeyModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="kmId" />
+      <div class="form-group">
+        <label class="form-label">令牌名称 *</label>
+        <input class="input" id="kmName" placeholder="例如：Cherry Studio / Claude Code / 舍友专用" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">自定义 API Key（留空自动生成 sk-nm-...）</label>
+        <div style="display:flex;gap:8px;">
+          <input class="input mono" id="kmKey" placeholder="留空自动生成，或自定义 sk-..." />
+          <button class="btn btn-sm" type="button" id="btnKmRandom">🎲 生成</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Token 额度上限（0 或留空表示不限额度）</label>
+        <input class="input mono" id="kmQuota" type="number" min="0" placeholder="0（无限额度）" />
+        <div class="chip-grid" style="margin-top:6px;">
+          <span class="chip" onclick="$('kmQuota').value='0'">无限</span>
+          <span class="chip" onclick="$('kmQuota').value='100000'">10万</span>
+          <span class="chip" onclick="$('kmQuota').value='500000'">50万</span>
+          <span class="chip" onclick="$('kmQuota').value='2000000'">200万</span>
+          <span class="chip" onclick="$('kmQuota').value='10000000'">1000万</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">过期时间（留空表示永不过期）</label>
+        <input class="input" id="kmExpires" type="datetime-local" />
+        <div class="chip-grid" style="margin-top:6px;">
+          <span class="chip" onclick="$('kmExpires').value=''">永不过期</span>
+          <span class="chip" onclick="setKmExpireDays(1)">1 天</span>
+          <span class="chip" onclick="setKmExpireDays(7)">7 天</span>
+          <span class="chip" onclick="setKmExpireDays(30)">30 天</span>
+          <span class="chip" onclick="setKmExpireDays(90)">90 天</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">允许访问的模型（不勾选表示允许全部已启用模型）</label>
+        <div class="chip-grid" id="kmModelsGrid"></div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">备注（可选）</label>
+        <input class="input" id="kmNote" placeholder="用途说明..." />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeKeyModal()">取消</button>
+      <button class="btn btn-primary" id="btnKmSubmit">保存令牌</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  page: 'dashboard',
+  overview: null,
+  pool: null,
+  models: [],
+  keys: [],
+  requireKey: false,
+  revealedKeys: new Set(),
+  selectedClientKeyId: '',
+  logs: [],
+  modelFilter: 'verified',
+  clientTab: 'claudecode',
+  logPolling: true,
+  chatHistory: [],
+};
+
+// Theme init
+const savedTheme = localStorage.getItem('nm-theme') || 'light';
+if (savedTheme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+$('btnTheme').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  localStorage.setItem('nm-theme', dark ? 'light' : 'dark');
+};
+
+let toastTimer;
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function copyText(text, label = '已复制到剪贴板') {
+  navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast(label);
+  });
+}
+
+function fmtNum(n) {
+  n = Number(n || 0);
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return String(n);
+}
+
+function fmtCtx(n) {
+  if (!n) return '-';
+  if (n >= 1000000) return Math.round(n / 10000) / 100 + 'M';
+  return Math.round(n / 1000) + 'K';
+}
+
+function fmtUptime(sec) {
+  if (sec < 60) return `${sec}s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ${sec % 60}s`;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${h}h ${m}m`;
+}
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Navigation
+const PAGE_TITLES = {
+  dashboard: '概览仪表盘',
+  accounts: '多账号轮询池 & 额度点监控',
+  keys: 'API 令牌管理',
+  models: '模型广场',
+  playground: '在线对话测试',
+  clients: '客户端接入指南',
+  logs: '实时调用日志',
+  settings: '网关设置',
+};
+
+function switchPage(page) {
+  state.page = page;
+  document.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.page === page));
+  document.querySelectorAll('.page').forEach((el) => el.classList.toggle('active', el.id === `page-${page}`));
+  $('pageTitle').textContent = PAGE_TITLES[page] || page;
+  if (page === 'accounts') loadAccounts();
+  if (page === 'keys') loadKeys();
+  if (page === 'models') loadModels();
+  if (page === 'logs') loadLogs();
+  if (page === 'clients') { loadKeys().then(renderClientGuide); }
+  if (page === 'settings') renderSettings();
+}
+
+document.querySelectorAll('.nav-item').forEach((btn) => {
+  btn.onclick = () => switchPage(btn.dataset.page);
+});
+
+// ==================== DATA FETCHING ====================
+async function loadOverview() {
+  try {
+    const r = await fetch('/admin/api/overview');
+    const data = await r.json();
+    state.overview = data;
+    renderOverview(data);
+  } catch (e) {
+    $('sideDot').className = 'dot offline';
+    $('sideStatus').textContent = '代理未连接';
+  }
+}
+
+function fmtCredits(n) {
+  if (n == null || Number.isNaN(Number(n))) return '-';
+  return Number(n).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+
+const STRATEGY_LABELS = {
+  round_robin: '轮询 (Round-Robin)',
+  weighted: '加权轮询 (Weighted)',
+  highest_credits: '剩余额度优先',
+  least_used: '最少调用优先',
+};
+
+function renderOverview(d) {
+  const ps = d.pool?.summary || {};
+  const poolOnline = (ps.healthyAccounts || 0) > 0;
+  const online = Boolean(d.upstream?.online || poolOnline);
+
+  $('sideDot').className = `dot ${online ? 'online' : 'offline'}`;
+  $('sideStatus').textContent = poolOnline
+    ? `账号池在线 (${ps.healthyAccounts}/${ps.totalAccounts})`
+    : (online ? '本机客户端在线' : '无可用上游');
+  $('sidePort').textContent = poolOnline
+    ? `剩余 ${fmtCredits(ps.remainingCredits)} 点`
+    : (d.upstream?.port ? `本地 :${d.upstream.port}` : '请导入账号');
+
+  $('topProxyAddr').textContent = `${d.listen.host}:${d.listen.port}`;
+  $('navModelCount').textContent = d.models.enabled;
+  if (d.keysSummary) $('navKeyCount').textContent = d.keysSummary.enabled;
+  $('navAccCount').textContent = `${ps.healthyAccounts || 0}/${ps.totalAccounts || 0}`;
+
+  // Hero
+  const acc = d.pool?.accounts?.[0] || d.upstream?.account || {};
+  const name = (ps.totalAccounts || 0) > 1
+    ? `多账号轮询池 (${ps.totalAccounts} 个账号)`
+    : (acc.displayName ? `${acc.displayName} · NeuMate` : 'NeuMate 反向代理网关');
+  $('heroAvatar').textContent = (ps.totalAccounts || 0) > 1 ? String(ps.totalAccounts) : (acc.displayName || 'N').slice(0, 1);
+  $('heroName').textContent = name;
+  $('heroTenant').textContent = acc.tenantName ? `${acc.tenantName} · 企业版` : '企业版';
+  $('heroState').className = `badge ${online ? 'badge-green' : 'badge-red'}`;
+  $('heroState').textContent = poolOnline ? '● 直连账号池在线' : (online ? '● 本机兜底在线' : '● 无可用账号');
+  $('heroSub').textContent = poolOnline
+    ? `直连模式（无需开客户端） · 策略：${STRATEGY_LABELS[d.pool?.settings?.strategy] || '轮询'} · 池总剩余 ${fmtCredits(ps.remainingCredits)} / ${fmtCredits(ps.totalCredits)} 点`
+    : (online
+      ? `本地兜底上游：${d.upstream.baseURL}（建议前往「账号池与额度」同步本机账号以解锁额度监控与免客户端直连）`
+      : '请前往「账号池与额度」同步本机 NeuMate 或粘贴 Cookie 导入账号。');
+
+  // KPI 1: Credits
+  $('kpiCredits').textContent = ps.totalAccounts > 0 ? fmtCredits(ps.remainingCredits) : '-';
+  $('kpiPoolHealth').textContent = `${ps.healthyAccounts || 0}/${ps.totalAccounts || 0} 健康`;
+  $('kpiPoolHealth').className = `badge ${(ps.healthyAccounts || 0) > 0 ? 'badge-green' : 'badge-red'}`;
+  $('kpiCreditsSub').textContent = ps.totalAccounts > 0
+    ? `总额 ${fmtCredits(ps.totalCredits)} · 今日 -${fmtCredits(ps.todayCredits)} 点 (${ps.todayCallCount || 0}次)`
+    : '导入账号后自动监控真实资源点';
+
+  // KPI 2: Requests
+  const st = d.stats || {};
+  const total = st.totalRequests || 0;
+  const succ = st.successRequests || 0;
+  const rate = total > 0 ? Math.round((succ / total) * 100) + '%' : '-';
+  $('kpiRequests').textContent = fmtNum(total);
+  $('kpiSuccessRate').textContent = `成功率 ${rate}`;
+  $('kpiReqSub').textContent = `成功 ${succ} · 失败 ${st.errorRequests || 0} · 并发 ${d.activeRequests || 0}`;
+
+  // KPI 3: Tokens
+  $('kpiTokens').textContent = fmtNum(st.totalTokens || 0);
+  $('kpiTokenSub').textContent = `输入 ${fmtNum(st.promptTokens)} · 输出 ${fmtNum(st.completionTokens)} · 思考 ${fmtNum(st.reasoningTokens)}`;
+
+  // KPI 4: Models & Uptime
+  $('kpiModels').textContent = `${d.models.enabled} 模型`;
+  $('kpiHiddenBadge').textContent = `含 ${d.models.hidden} 隐藏`;
+  $('kpiUptimeSub').textContent = `运行 ${fmtUptime(d.uptimeSeconds || 0)} · ${d.requireKey ? '严格令牌鉴权' : '宽松模式'}`;
+
+  // Endpoints
+  const lanHint = d.listen.host === '0.0.0.0' && d.listen.lanIPs?.length
+    ? ` (局域网: http://${d.listen.lanIPs[0]}:${d.listen.port}/v1)`
+    : '';
+  $('epOpenAI').textContent = d.listen.openaiBaseUrl + lanHint;
+  $('epAnthropic').textContent = d.listen.anthropicBaseUrl;
+  $('epApiKey').textContent = d.apiKey ? maskKeyStr(d.apiKey) : '尚未创建令牌（点击右侧创建）';
+
+  // Model bar chart
+  const byModel = Object.entries(st.byModel || {}).sort((a, b) => b[1].requests - a[1].requests).slice(0, 8);
+  if (byModel.length === 0) {
+    $('modelChart').innerHTML = '<div style="color:var(--text-3);font-size:13px;padding:24px 0;text-align:center;">暂无调用记录，去「在线对话测试」发一条试试吧</div>';
+  } else {
+    const maxReq = Math.max(...byModel.map((x) => x[1].requests), 1);
+    $('modelChart').innerHTML = byModel.map(([m, v]) => {
+      const pct = Math.max(6, Math.round((v.requests / maxReq) * 100));
+      return `<div class="bar-row">
+        <div class="bar-label" title="${escHtml(m)}">${escHtml(m)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        <div class="bar-val">${v.requests}次 · ${fmtNum(v.tokens)}</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+async function doRediscover() {
+  await Promise.allSettled([
+    fetch('/admin/api/rediscover', { method: 'POST' }),
+    fetch('/admin/api/accounts/refresh-all', { method: 'POST' }),
+  ]);
+  await loadOverview();
+  if (state.page === 'accounts') await loadAccounts();
+  showToast('已刷新账号池额度与上游状态');
+}
+$('btnDashRefreshCredits').onclick = doRediscover;
+$('btnSideRediscover').onclick = doRediscover;
+
+// ==================== ACCOUNT POOL & QUOTA ====================
+async function loadAccounts() {
+  try {
+    const r = await fetch('/admin/api/accounts');
+    const data = await r.json();
+    state.pool = data;
+    renderAccounts(data);
+  } catch {}
+}
+
+function renderAccounts(p) {
+  if (!p) return;
+  const s = p.summary || {};
+  const cfg = p.settings || {};
+
+  const pct = s.totalCredits > 0 ? Math.round((s.remainingCredits / s.totalCredits) * 100) : 0;
+  $('accKpiRemaining').textContent = fmtCredits(s.remainingCredits);
+  $('accKpiPct').textContent = s.totalCredits > 0 ? `余 ${pct}%` : '-';
+  $('accKpiPct').className = `badge ${pct > 25 ? 'badge-green' : pct > 10 ? 'badge-amber' : 'badge-red'}`;
+  $('accKpiTotalSub').textContent = `总额 ${fmtCredits(s.totalCredits)} · 累计已用 ${fmtCredits(s.usedCredits)}`;
+
+  $('accKpiToday').textContent = fmtCredits(s.todayCredits);
+  $('accKpiTodayCalls').textContent = `${s.todayCallCount || 0} 次`;
+  $('accKpiMonthSub').textContent = `本月消耗 ${fmtCredits(s.monthCredits)} 点 (${s.monthCallCount || 0} 次)`;
+
+  $('accKpiHealthy').textContent = `${s.healthyAccounts || 0} / ${s.totalAccounts || 0}`;
+  $('accKpiStatusSub').textContent = `冷却 ${s.cooldownAccounts || 0} · 过期 ${s.expiredAccounts || 0} · 低额度 ${s.lowCreditAccounts || 0}`;
+  $('accKpiStrategy').textContent = STRATEGY_LABELS[cfg.strategy] || cfg.strategy;
+
+  // Don't overwrite inputs if user is focused on them
+  if (document.activeElement !== $('poolStrategy')) $('poolStrategy').value = cfg.strategy || 'round_robin';
+  if (document.activeElement !== $('poolCooldown')) $('poolCooldown').value = cfg.cooldownSeconds ?? 60;
+  if (document.activeElement !== $('poolMinCredits')) $('poolMinCredits').value = cfg.minCreditsThreshold ?? 50;
+
+  const list = p.accounts || [];
+  if (list.length === 0) {
+    $('accountsTbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:30px;">账号池为空，点击右上角「📥 同步本机 NeuMate」或「+ 添加新账号」</td></tr>';
+    return;
+  }
+
+  $('accountsTbody').innerHTML = list.map((a) => {
+    let statusBadge = '<span class="badge badge-green">● 健康</span>';
+    if (a.status === 'disabled') statusBadge = '<span class="badge badge-gray">已停用</span>';
+    else if (a.status === 'cooldown') statusBadge = `<span class="badge badge-amber">冷却 ${a.cooldownRemainingSec}s</span> <button class="btn btn-xs" onclick="clearAccCooldown('${escHtml(a.id)}')">解除</button>`;
+    else if (a.status === 'auth_expired') statusBadge = '<span class="badge badge-red">登录过期</span>';
+    else if (a.status === 'low_credits') statusBadge = '<span class="badge badge-amber">低于阈值</span>';
+
+    const c = a.credits;
+    let creditsHtml = '<span style="color:var(--text-3);font-size:12px;">待刷新</span>';
+    let consumeHtml = '<span style="color:var(--text-3);font-size:12px;">-</span>';
+    if (c) {
+      const remPct = c.total > 0 ? Math.max(0, Math.min(100, Math.round((c.remaining / c.total) * 100))) : 0;
+      const usedPct = 100 - remPct;
+      const barCls = remPct <= 10 ? 'danger' : remPct <= 25 ? 'warn' : '';
+      creditsHtml = `
+        <div class="mono" style="font-weight:700;">${fmtCredits(c.remaining)} <span style="font-weight:400;color:var(--text-3);font-size:11.5px;">/ ${fmtCredits(c.total)}</span></div>
+        <div class="quota-bar" style="width:130px;"><div class="quota-fill ${barCls}" style="width:${Math.max(2, usedPct)}%"></div></div>
+        <div style="font-size:11px;color:var(--text-3);margin-top:2px;">已用 ${fmtCredits(c.used)} (${usedPct}%)</div>`;
+      consumeHtml = `
+        <div class="mono">今日 -${fmtCredits(c.todayCredits)} 点 <span style="color:var(--text-3);">(${c.todayCallCount}次)</span></div>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:2px;">本月 -${fmtCredits(c.monthCredits)} 点 (${c.monthCallCount}次)</div>`;
+    }
+
+    const srcBadge = a.source === 'local_neumate'
+      ? '<span class="badge badge-blue">本机同步</span>'
+      : '<span class="badge badge-purple">手动Cookie</span>';
+    const errHtml = a.lastError ? `<div style="font-size:11px;color:var(--red);margin-top:3px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(a.lastError)}">${escHtml(a.lastError)}</div>` : '';
+
+    return `<tr>
+      <td>
+        <label class="switch">
+          <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAccEnabled('${escHtml(a.id)}', this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </td>
+      <td>
+        <div style="font-weight:700;">${escHtml(a.displayName)} ${srcBadge}</div>
+        <div style="font-size:11.5px;color:var(--text-3);">${escHtml(a.tenantName || '')}${a.userName ? ' · ' + escHtml(a.userName) : ''}${a.note ? ' · ' + escHtml(a.note) : ''}</div>
+      </td>
+      <td>${statusBadge}${errHtml}</td>
+      <td>${creditsHtml}</td>
+      <td>${consumeHtml}</td>
+      <td>
+        <div class="mono">权重 <b>${a.weight || 1}</b> · ${a.requests || 0}次</div>
+        <div style="font-size:11px;color:var(--text-3);margin-top:2px;">Token ${fmtNum(a.tokens)} · 错 ${a.errors || 0}</div>
+      </td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="btn btn-xs" onclick="refreshSingleAcc('${escHtml(a.id)}')">刷新</button>
+        <button class="btn btn-xs" onclick="testSingleAcc('${escHtml(a.id)}', this)">测速</button>
+        <button class="btn btn-xs" onclick="openAccModal('${escHtml(a.id)}')">编辑</button>
+        <button class="btn btn-xs btn-danger" onclick="removeAcc('${escHtml(a.id)}', '${escHtml(a.displayName)}')">删除</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+$('btnRefreshAllCredits').onclick = async () => {
+  const btn = $('btnRefreshAllCredits');
+  btn.disabled = true; btn.textContent = '⏳ 刷新中...';
+  const r = await fetch('/admin/api/accounts/refresh-all', { method: 'POST' });
+  const d = await r.json();
+  btn.disabled = false; btn.textContent = '🔄 刷新全部额度';
+  if (d.pool) renderAccounts(d.pool);
+  loadOverview();
+  showToast(`已刷新 ${d.refreshed}/${d.total} 个账号的实时资源点`);
+};
+
+$('btnSyncLocalAccounts').onclick = async () => {
+  const btn = $('btnSyncLocalAccounts');
+  btn.disabled = true; btn.textContent = '⏳ 同步中...';
+  const r = await fetch('/admin/api/accounts/sync-local', { method: 'POST' });
+  const d = await r.json();
+  btn.disabled = false; btn.textContent = '📥 同步本机 NeuMate';
+  if (d.pool) renderAccounts(d.pool);
+  loadOverview();
+  showToast(d.message || `同步完成：新增 ${d.synced} 个，更新 ${d.updated} 个账号`);
+};
+
+$('btnSavePoolSettings').onclick = async () => {
+  const r = await fetch('/admin/api/accounts/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      strategy: $('poolStrategy').value,
+      cooldownSeconds: parseInt($('poolCooldown').value, 10) || 60,
+      minCreditsThreshold: Number($('poolMinCredits').value) || 0,
+    }),
+  });
+  const d = await r.json();
+  if (d.ok) {
+    await loadAccounts();
+    loadOverview();
+    showToast('调度策略与熔断参数已生效');
+  }
+};
+
+async function toggleAccEnabled(id, enabled) {
+  await fetch(`/admin/api/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+  await loadAccounts();
+  loadOverview();
+  showToast(enabled ? '账号已启用' : '账号已暂停参与轮询');
+}
+
+async function clearAccCooldown(id) {
+  await fetch(`/admin/api/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clearCooldown: true }),
+  });
+  await loadAccounts();
+  loadOverview();
+  showToast('已解除该账号冷却状态');
+}
+
+async function refreshSingleAcc(id) {
+  const r = await fetch(`/admin/api/accounts/${encodeURIComponent(id)}/refresh`, { method: 'POST' });
+  const d = await r.json();
+  await loadAccounts();
+  loadOverview();
+  showToast(d.ok ? `已刷新「${d.data?.displayName}」实时额度` : '刷新失败');
+}
+
+async function testSingleAcc(id, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '...';
+  const r = await fetch(`/admin/api/accounts/${encodeURIComponent(id)}/test`, { method: 'POST' });
+  const d = await r.json();
+  btn.disabled = false; btn.textContent = orig;
+  await loadAccounts();
+  showToast(d.ok ? `连通正常！${d.latencyMs}ms (${d.realModel || 'OK'})` : `测试失败 (${d.status}): ${d.preview}`);
+}
+
+async function removeAcc(id, name) {
+  if (!confirm(`确定将账号「${name}」移出轮询池吗？`)) return;
+  await fetch(`/admin/api/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await loadAccounts();
+  loadOverview();
+  showToast(`已移除账号「${name}」`);
+}
+
+function openAccModal(id) {
+  const editing = id ? (state.pool?.accounts || []).find((a) => a.id === id) : null;
+  $('accModalTitle').textContent = editing ? `编辑账号 · ${editing.displayName}` : '添加账号到轮询池';
+  $('amId').value = editing ? editing.id : '';
+  $('amCookie').value = '';
+  $('amCookieLabel').textContent = editing
+    ? '更新会话 Cookie（留空则保留原 Cookie 不变）'
+    : '会话 Cookie（必填，支持完整 Cookie、JSON 数组或仅 dumate_enterprise_sessionid 值）';
+  $('amName').value = editing ? (editing.displayName || '') : '';
+  $('amWeight').value = editing ? (editing.weight || 1) : 1;
+  $('amBaseUrl').value = editing ? (editing.enterpriseApiBaseUrl || 'https://neu.dumate.cn') : 'https://neu.dumate.cn';
+  $('amNote').value = editing ? (editing.note || '') : '';
+  $('accModalBackdrop').classList.add('open');
+}
+
+function closeAccModal() {
+  $('accModalBackdrop').classList.remove('open');
+}
+
+$('btnOpenAddAccount').onclick = () => openAccModal(null);
+$('accModalBackdrop').onclick = (e) => { if (e.target === $('accModalBackdrop')) closeAccModal(); };
+
+$('btnAmSubmit').onclick = async () => {
+  const id = $('amId').value;
+  const btn = $('btnAmSubmit');
+  btn.disabled = true; btn.textContent = '⏳ 校验中...';
+  try {
+    if (id) {
+      const patch = {
+        displayName: $('amName').value.trim() || undefined,
+        weight: parseInt($('amWeight').value, 10) || 1,
+        note: $('amNote').value.trim(),
+      };
+      if ($('amCookie').value.trim()) patch.cookie = $('amCookie').value.trim();
+      const r = await fetch(`/admin/api/accounts/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const d = await r.json();
+      if (!r.ok) { showToast(d.error || '更新失败'); return; }
+      if (patch.cookie) await fetch(`/admin/api/accounts/${encodeURIComponent(id)}/refresh`, { method: 'POST' });
+      closeAccModal();
+      await loadAccounts();
+      loadOverview();
+      showToast('账号已更新');
+    } else {
+      const cookie = $('amCookie').value.trim();
+      if (!cookie) { showToast('请填写 Cookie'); return; }
+      const r = await fetch('/admin/api/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cookie,
+          displayName: $('amName').value.trim(),
+          weight: parseInt($('amWeight').value, 10) || 1,
+          enterpriseApiBaseUrl: $('amBaseUrl').value.trim() || 'https://neu.dumate.cn',
+          note: $('amNote').value.trim(),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) { showToast(d.error || '校验失败'); return; }
+      closeAccModal();
+      await loadAccounts();
+      loadOverview();
+      showToast(d.updated ? `账号「${d.account?.displayName}」已更新并刷新额度` : `成功入池：${d.account?.displayName}`);
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = '校验并保存账号';
+  }
+};
+
+$('btnResetStats').onclick = async () => {
+  await fetch('/admin/api/stats', { method: 'DELETE' });
+  await loadOverview();
+  showToast('已重置统计数据');
+};
+
+// ==================== API KEYS ====================
+function maskKeyStr(k) {
+  if (!k) return '';
+  if (k.length <= 14) return k;
+  return `${k.slice(0, 10)}••••••${k.slice(-4)}`;
+}
+
+function fmtDateShort(iso) {
+  if (!iso) return '从未';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+async function loadKeys() {
+  try {
+    const r = await fetch('/admin/api/keys');
+    const d = await r.json();
+    state.keys = d.data || [];
+    state.requireKey = Boolean(d.requireKey);
+    $('navKeyCount').textContent = state.keys.filter((k) => k.enabled).length;
+    renderKeys();
+    populateClientKeySelect();
+  } catch {}
+}
+
+function renderKeys() {
+  $('toggleRequireKey').checked = state.requireKey;
+  $('authModeBadge').className = `badge ${state.requireKey ? 'badge-green' : 'badge-gray'}`;
+  $('authModeBadge').textContent = state.requireKey ? '已开启（严格校验）' : '未开启（免鉴权兼容）';
+
+  const q = ($('keySearch').value || '').trim().toLowerCase();
+  const list = state.keys.filter((k) =>
+    !q || k.name.toLowerCase().includes(q) || (k.note || '').toLowerCase().includes(q) || k.key.toLowerCase().includes(q)
+  );
+
+  if (list.length === 0) {
+    $('keysTbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:28px;">暂无 API 令牌，点击右上角「+ 创建新令牌」</td></tr>';
+    return;
+  }
+
+  $('keysTbody').innerHTML = list.map((k) => {
+    const revealed = state.revealedKeys.has(k.id);
+    const expired = k.expiresAt && Date.now() > new Date(k.expiresAt).getTime();
+    const exhausted = k.quotaLimit > 0 && k.usedTokens >= k.quotaLimit;
+    const pct = k.quotaLimit > 0 ? Math.min(100, Math.round((k.usedTokens / k.quotaLimit) * 100)) : 0;
+    const fillCls = pct >= 95 ? 'danger' : pct >= 75 ? 'warn' : '';
+
+    const quotaHtml = k.quotaLimit > 0
+      ? `<div class="mono">${fmtNum(k.usedTokens)} / ${fmtNum(k.quotaLimit)}</div>
+         <div class="quota-bar"><div class="quota-fill ${fillCls}" style="width:${pct}%"></div></div>
+         <div style="font-size:11px;color:var(--text-3);margin-top:2px;">${k.usedRequests || 0} 次请求${exhausted ? ' · <span style="color:var(--red);">已用尽</span>' : ''}</div>`
+      : `<div class="mono">${fmtNum(k.usedTokens)} <span class="badge badge-gray" style="margin-left:4px;">无限</span></div>
+         <div style="font-size:11px;color:var(--text-3);margin-top:2px;">${k.usedRequests || 0} 次请求</div>`;
+
+    const modelHtml = (!k.allowedModels || k.allowedModels.length === 0)
+      ? '<span class="badge badge-blue">全部模型</span>'
+      : k.allowedModels.slice(0, 3).map((m) => `<span class="badge badge-purple mono">${escHtml(m)}</span>`).join(' ') +
+        (k.allowedModels.length > 3 ? ` <span class="badge badge-gray">+${k.allowedModels.length - 3}</span>` : '');
+
+    const expHtml = k.expiresAt
+      ? `<span class="badge ${expired ? 'badge-red' : 'badge-amber'}">${expired ? '已过期' : '至 ' + fmtDateShort(k.expiresAt)}</span>`
+      : '<span class="badge badge-gray">永不过期</span>';
+
+    return `<tr>
+      <td>
+        <label class="switch">
+          <input type="checkbox" ${k.enabled ? 'checked' : ''} onchange="toggleKeyEnabled('${escHtml(k.id)}', this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </td>
+      <td>
+        <div style="font-weight:600;">${escHtml(k.name)}</div>
+        ${k.note ? `<div style="font-size:11.5px;color:var(--text-3);">${escHtml(k.note)}</div>` : ''}
+      </td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="mono" style="user-select:all;">${escHtml(revealed ? k.key : maskKeyStr(k.key))}</span>
+          <button class="btn btn-xs" onclick="toggleRevealKey('${escHtml(k.id)}')" title="显示/隐藏">${revealed ? '🙈' : '👁'}</button>
+          <button class="btn btn-xs" onclick="copyText('${escHtml(k.key)}', '已复制令牌：${escHtml(k.name)}')" title="复制密钥">📋</button>
+        </div>
+      </td>
+      <td>${quotaHtml}</td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap;max-width:220px;">${modelHtml}</div></td>
+      <td>
+        <div>${expHtml}</div>
+        <div style="font-size:11px;color:var(--text-3);margin-top:3px;">最近：${fmtDateShort(k.lastUsedAt)}</div>
+      </td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="btn btn-xs btn-primary" onclick="useKeyInClients('${escHtml(k.id)}')" title="用这把令牌生成客户端一键配置">接入</button>
+        <button class="btn btn-xs" onclick="openKeyModal('${escHtml(k.id)}')">编辑</button>
+        <button class="btn btn-xs" onclick="resetKeyUsage('${escHtml(k.id)}')" title="清零已用额度">清零</button>
+        <button class="btn btn-xs btn-danger" onclick="removeKey('${escHtml(k.id)}', '${escHtml(k.name)}')">删除</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+$('keySearch').oninput = renderKeys;
+
+$('toggleRequireKey').onchange = async (e) => {
+  const requireKey = e.target.checked;
+  const r = await fetch('/admin/api/keys/policy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requireKey }),
+  });
+  const d = await r.json();
+  state.requireKey = Boolean(d.requireKey);
+  renderKeys();
+  loadOverview();
+  showToast(state.requireKey ? '已开启严格令牌鉴权：必须携带有效 Key 才可调用' : '已切换为宽松模式');
+};
+
+function toggleRevealKey(id) {
+  if (state.revealedKeys.has(id)) state.revealedKeys.delete(id);
+  else state.revealedKeys.add(id);
+  renderKeys();
+}
+
+async function toggleKeyEnabled(id, enabled) {
+  await fetch(`/admin/api/keys/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+  await loadKeys();
+  loadOverview();
+  showToast(enabled ? '令牌已启用' : '令牌已禁用');
+}
+
+async function resetKeyUsage(id) {
+  await fetch(`/admin/api/keys/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resetUsage: true }),
+  });
+  await loadKeys();
+  showToast('已清零该令牌的用量统计');
+}
+
+async function removeKey(id, name) {
+  if (!confirm(`确定删除令牌「${name}」吗？删除后使用该 Key 的客户端将无法继续鉴权。`)) return;
+  await fetch(`/admin/api/keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await loadKeys();
+  loadOverview();
+  showToast(`已删除令牌「${name}」`);
+}
+
+function useKeyInClients(id) {
+  state.selectedClientKeyId = id;
+  switchPage('clients');
+}
+
+function toDatetimeLocalValue(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function setKmExpireDays(days) {
+  const d = new Date(Date.now() + days * 86400 * 1000);
+  $('kmExpires').value = toDatetimeLocalValue(d.toISOString());
+}
+
+function openKeyModal(id) {
+  const editing = id ? state.keys.find((k) => k.id === id) : null;
+  $('keyModalTitle').textContent = editing ? `编辑令牌 · ${editing.name}` : '创建新 API 令牌';
+  $('kmId').value = editing ? editing.id : '';
+  $('kmName').value = editing ? editing.name : '';
+  $('kmKey').value = editing ? editing.key : '';
+  $('kmQuota').value = editing ? (editing.quotaLimit || 0) : '0';
+  $('kmExpires').value = editing ? toDatetimeLocalValue(editing.expiresAt) : '';
+  $('kmNote').value = editing ? (editing.note || '') : '';
+
+  const allowedSet = new Set(editing?.allowedModels || []);
+  const verified = state.models.filter((m) => m.verified);
+  $('kmModelsGrid').innerHTML = verified.map((m) =>
+    `<span class="chip ${allowedSet.has(m.id) ? 'selected' : ''}" data-model="${escHtml(m.id)}" onclick="this.classList.toggle('selected')">${escHtml(m.id)}</span>`
+  ).join('');
+
+  $('keyModalBackdrop').classList.add('open');
+  $('kmName').focus();
+}
+
+function closeKeyModal() {
+  $('keyModalBackdrop').classList.remove('open');
+}
+
+$('btnOpenCreateKey').onclick = () => openKeyModal(null);
+$('keyModalBackdrop').onclick = (e) => { if (e.target === $('keyModalBackdrop')) closeKeyModal(); };
+$('btnKmRandom').onclick = () => {
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  $('kmKey').value = 'sk-nm-' + rand;
+};
+
+$('btnKmSubmit').onclick = async () => {
+  const id = $('kmId').value;
+  const name = $('kmName').value.trim();
+  if (!name) { showToast('请输入令牌名称'); $('kmName').focus(); return; }
+
+  const allowedModels = Array.from($('kmModelsGrid').querySelectorAll('.chip.selected'))
+    .map((el) => el.dataset.model);
+  const expVal = $('kmExpires').value;
+  const payload = {
+    name,
+    key: $('kmKey').value.trim(),
+    quotaLimit: parseInt($('kmQuota').value, 10) || 0,
+    expiresAt: expVal ? new Date(expVal).toISOString() : null,
+    allowedModels,
+    note: $('kmNote').value.trim(),
+  };
+
+  const url = id ? `/admin/api/keys/${encodeURIComponent(id)}` : '/admin/api/keys';
+  const method = id ? 'PATCH' : 'POST';
+  const r = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const d = await r.json();
+  if (!r.ok) {
+    showToast(d.error || '保存失败');
+    return;
+  }
+  closeKeyModal();
+  if (!id && d.data?.id) state.selectedClientKeyId = d.data.id;
+  await loadKeys();
+  loadOverview();
+  if (state.page === 'clients') renderClientGuide();
+  showToast(id ? `令牌「${name}」已更新` : `令牌「${name}」已创建`);
+};
+
+function populateClientKeySelect() {
+  const sel = $('clientKeySelect');
+  if (!sel) return;
+  if (state.keys.length === 0) {
+    sel.innerHTML = '<option value="">无令牌（免鉴权 sk-neumate）</option>';
+    return;
+  }
+  sel.innerHTML = state.keys.map((k) =>
+    `<option value="${escHtml(k.id)}">${escHtml(k.name)}${k.enabled ? '' : ' (已禁用)'} · ${maskKeyStr(k.key)}</option>`
+  ).join('');
+  if (state.selectedClientKeyId && state.keys.some((k) => k.id === state.selectedClientKeyId)) {
+    sel.value = state.selectedClientKeyId;
+  } else {
+    const first = state.keys.find((k) => k.enabled) || state.keys[0];
+    state.selectedClientKeyId = first ? first.id : '';
+    sel.value = state.selectedClientKeyId;
+  }
+}
+
+$('clientKeySelect').onchange = (e) => {
+  state.selectedClientKeyId = e.target.value;
+  renderClientGuide();
+};
+
+// ==================== MODELS ====================
+async function loadModels() {
+  const r = await fetch('/admin/api/models?all=true');
+  const d = await r.json();
+  state.models = d.data || [];
+  renderModels();
+  populateModelSelects();
+}
+
+function renderModels() {
+  const q = ($('modelSearch').value || '').trim().toLowerCase();
+  const f = state.modelFilter;
+  const filtered = state.models.filter((m) => {
+    if (f === 'verified' && !m.verified) return false;
+    if (f === 'ui' && m.category !== 'ui') return false;
+    if (f === 'hidden' && m.category !== 'hidden') return false;
+    if (f === 'auto' && m.category !== 'auto') return false;
+    if (q && !m.id.toLowerCase().includes(q) && !(m.display_name || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  $('modelsTbody').innerHTML = filtered.map((m) => {
+    const badges = [];
+    if (m.category === 'ui') badges.push('<span class="badge badge-blue">UI内置</span>');
+    else if (m.category === 'hidden') badges.push('<span class="badge badge-purple">🔓 隐藏解锁</span>');
+    else if (m.category === 'auto') badges.push('<span class="badge badge-amber">智能路由</span>');
+    else badges.push('<span class="badge badge-gray">原始</span>');
+
+    if (m.modalities?.input?.includes('image')) badges.push('<span class="badge badge-gray">视觉</span>');
+    if (m.thinking?.mode && m.thinking.mode !== 'never') badges.push('<span class="badge badge-gray">思考</span>');
+
+    let testHtml = '<span style="color:var(--text-3);font-size:12px;">未测试</span>';
+    if (m.lastTest) {
+      if (m.lastTest.ok) {
+        testHtml = `<span class="badge badge-green">200 · ${m.lastTest.latencyMs}ms</span>` +
+          (m.lastTest.realModel && m.lastTest.realModel !== m.id
+            ? `<div style="font-size:11px;color:var(--text-3);margin-top:2px;" class="mono">→ ${escHtml(m.lastTest.realModel)}</div>`
+            : '');
+      } else {
+        testHtml = `<span class="badge badge-red">${m.lastTest.status} · 失败</span>` +
+          `<div style="font-size:11px;color:var(--red);margin-top:2px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(m.lastTest.preview)}">${escHtml(m.lastTest.preview)}</div>`;
+      }
+    }
+
+    return `<tr>
+      <td>
+        <label class="switch">
+          <input type="checkbox" ${m.enabled ? 'checked' : ''} onchange="toggleModel('${escHtml(m.id)}', this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </td>
+      <td>
+        <div class="mono" style="font-weight:600;cursor:pointer;" onclick="copyText('${escHtml(m.id)}', '已复制模型 ID: ${escHtml(m.id)}')" title="点击复制模型 ID">${escHtml(m.id)}</div>
+        <div style="font-size:11.5px;color:var(--text-3);">${escHtml(m.display_name || '')}</div>
+      </td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap;">${badges.join('')}</div></td>
+      <td class="mono" style="color:var(--text-2);">${fmtCtx(m.context_length)} / ${fmtCtx(m.max_output_tokens)}</td>
+      <td id="test-cell-${escHtml(m.id).replace(/[^a-zA-Z0-9_-]/g, '_')}">${testHtml}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="btn btn-xs" onclick="testSingleModel('${escHtml(m.id)}')">测速</button>
+        <button class="btn btn-xs" onclick="openInPlayground('${escHtml(m.id)}')">对话</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+document.querySelectorAll('#modelTabs .tab').forEach((t) => {
+  t.onclick = () => {
+    document.querySelectorAll('#modelTabs .tab').forEach((x) => x.classList.remove('active'));
+    t.classList.add('active');
+    state.modelFilter = t.dataset.filter;
+    renderModels();
+  };
+});
+$('modelSearch').oninput = renderModels;
+
+async function toggleModel(id, enabled) {
+  const cfg = state.overview?.config || {};
+  const set = new Set(cfg.disabledModels || []);
+  if (enabled) set.delete(id); else set.add(id);
+  const r = await fetch('/admin/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ disabledModels: [...set] }),
+  });
+  const d = await r.json();
+  if (state.overview) state.overview.config = d.config;
+  const m = state.models.find((x) => x.id === id);
+  if (m) m.enabled = enabled;
+  loadOverview();
+  showToast(enabled ? `已启用 ${id}` : `已隐藏 ${id}`);
+}
+
+async function testSingleModel(id) {
+  const cellId = 'test-cell-' + id.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const cell = $(cellId);
+  if (cell) cell.innerHTML = '<span class="badge badge-amber">测试中...</span>';
+  const r = await fetch('/admin/api/models/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: id }),
+  });
+  const res = await r.json();
+  const m = state.models.find((x) => x.id === id);
+  if (m) m.lastTest = res;
+  renderModels();
+  return res;
+}
+
+$('btnBatchTest').onclick = async () => {
+  const btn = $('btnBatchTest');
+  btn.disabled = true;
+  btn.textContent = '⏳ 批量测速中...';
+  const targets = state.models.filter((m) => m.verified).map((m) => m.id);
+  await Promise.all(targets.map((id) => testSingleModel(id)));
+  btn.disabled = false;
+  btn.textContent = '⚡ 一键批量测速';
+  showToast(`已完成 ${targets.length} 个已验证模型的连通性测速`);
+};
+
+function openInPlayground(id) {
+  $('pgModel').value = id;
+  switchPage('playground');
+  $('pgInput').focus();
+}
+
+function populateModelSelects() {
+  const verified = state.models.filter((m) => m.verified);
+  const optsHtml = verified.map((m) => `<option value="${escHtml(m.id)}">${escHtml(m.id)} (${escHtml(m.display_name)})</option>`).join('');
+  const prevPg = $('pgModel').value;
+  $('pgModel').innerHTML = optsHtml;
+  if (prevPg && verified.some((m) => m.id === prevPg)) $('pgModel').value = prevPg;
+
+  ['cfgDefaultModel', 'cfgClaudeOpus', 'cfgClaudeSonnet', 'cfgClaudeHaiku'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = optsHtml;
+    if (prev) el.value = prev;
+  });
+}
+
+// ==================== PLAYGROUND ====================
+function renderChat() {
+  const box = $('chatBox');
+  if (state.chatHistory.length === 0) {
+    box.innerHTML = '<div style="color:var(--text-3);text-align:center;margin:auto;font-size:13px;">选择上方模型，输入消息即可直接测试反向代理链路（支持流式与思考过程展示）</div>';
+    return;
+  }
+  box.innerHTML = state.chatHistory.map((m) => {
+    if (m.role === 'user') {
+      return `<div class="msg user">${escHtml(m.content)}</div>`;
+    }
+    const think = m.thinking
+      ? `<details class="thinking-box" open><summary>💭 思考过程</summary><div style="margin-top:4px;white-space:pre-wrap;">${escHtml(m.thinking)}</div></details>`
+      : '';
+    const meta = m.meta ? `<div class="msg-meta">${escHtml(m.meta)}</div>` : '';
+    return `<div class="msg assistant">${think}<div>${escHtml(m.content || (m.streaming ? '生成中...' : ''))}</div>${meta}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+$('btnPgClear').onclick = () => { state.chatHistory = []; renderChat(); };
+
+async function sendPlayground() {
+  const text = $('pgInput').value.trim();
+  if (!text) return;
+  const model = $('pgModel').value || 'qwen4-max';
+  const proto = $('pgProtocol').value;
+  const stream = $('pgStream').checked;
+  const apiKey = getActiveClientKey();
+
+  $('pgInput').value = '';
+  $('btnPgSend').disabled = true;
+
+  state.chatHistory.push({ role: 'user', content: text });
+  const assistantMsg = { role: 'assistant', content: '', thinking: '', streaming: true, meta: '' };
+  state.chatHistory.push(assistantMsg);
+  renderChat();
+
+  const msgs = state.chatHistory
+    .slice(0, -1)
+    .map((m) => ({ role: m.role, content: m.content }));
+  const t0 = Date.now();
+
+  try {
+    if (proto === 'openai') {
+      const r = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages: msgs, stream, max_tokens: 2048 }),
+      });
+      const real = r.headers.get('x-neumate-real-model') || model;
+      if (!r.ok) {
+        assistantMsg.content = `错误 (${r.status}): ${await r.text()}`;
+      } else if (stream) {
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            const tr = line.trim();
+            if (!tr.startsWith('data:')) continue;
+            const p = tr.slice(5).trim();
+            if (p === '[DONE]') continue;
+            try {
+              const j = JSON.parse(p);
+              const delta = j.choices?.[0]?.delta;
+              if (delta?.reasoning_content) assistantMsg.thinking += delta.reasoning_content;
+              if (delta?.content) assistantMsg.content += delta.content;
+              renderChat();
+            } catch {}
+          }
+        }
+      } else {
+        const j = await r.json();
+        assistantMsg.thinking = j.choices?.[0]?.message?.reasoning_content || '';
+        assistantMsg.content = j.choices?.[0]?.message?.content || '';
+      }
+      assistantMsg.meta = `OpenAI · ${real} · ${Date.now() - t0}ms`;
+    } else {
+      const r = await fetch('/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model, messages: msgs, stream, max_tokens: 2048 }),
+      });
+      if (!r.ok) {
+        assistantMsg.content = `错误 (${r.status}): ${await r.text()}`;
+      } else if (stream) {
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            const tr = line.trim();
+            if (!tr.startsWith('data:')) continue;
+            try {
+              const j = JSON.parse(tr.slice(5).trim());
+              if (j.type === 'content_block_delta') {
+                if (j.delta?.type === 'thinking_delta') assistantMsg.thinking += j.delta.thinking;
+                if (j.delta?.type === 'text_delta') assistantMsg.content += j.delta.text;
+                renderChat();
+              }
+            } catch {}
+          }
+        }
+      } else {
+        const j = await r.json();
+        for (const b of j.content || []) {
+          if (b.type === 'thinking') assistantMsg.thinking += b.thinking;
+          if (b.type === 'text') assistantMsg.content += b.text;
+        }
+      }
+      assistantMsg.meta = `Anthropic · ${model} · ${Date.now() - t0}ms`;
+    }
+  } catch (e) {
+    assistantMsg.content = `请求异常: ${e.message}`;
+  } finally {
+    assistantMsg.streaming = false;
+    $('btnPgSend').disabled = false;
+    renderChat();
+    loadOverview();
+  }
+}
+
+$('btnPgSend').onclick = sendPlayground;
+$('pgInput').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPlayground(); } };
+
+// ==================== CLIENTS GUIDE ====================
+function getActiveClientKey() {
+  const selected = state.keys.find((k) => k.id === state.selectedClientKeyId);
+  if (selected) return selected.key;
+  const firstEnabled = state.keys.find((k) => k.enabled);
+  if (firstEnabled) return firstEnabled.key;
+  return state.overview?.apiKey || 'sk-neumate';
+}
+
+function renderClientGuide() {
+  populateClientKeySelect();
+  const port = state.overview?.listen?.port || 18765;
+  const key = getActiveClientKey();
+  const baseOpenAI = `http://127.0.0.1:${port}/v1`;
+  const baseAnth = `http://127.0.0.1:${port}`;
+  const cm = state.overview?.config?.claudeModelMap || { opus: 'deepseek-v4-pro', sonnet: 'qwen4-max', haiku: 'kimi-k3.2-flash' };
+
+  const blocks = {
+    claudecode: `
+      <div class="card-sub" style="margin-bottom:10px;">在 PowerShell 中直接启动 Claude Code（当前映射：Opus→<b>${escHtml(cm.opus)}</b>，Sonnet→<b>${escHtml(cm.sonnet)}</b>，Haiku→<b>${escHtml(cm.haiku)}</b>）：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>$env:ANTHROPIC_BASE_URL = "${baseAnth}"
+$env:ANTHROPIC_API_KEY = "${key}"
+claude</div>
+      <div class="card-sub" style="margin:14px 0 6px;">或写入 <code>~/.claude/settings.json</code> 永久生效：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>{
+  "env": {
+    "ANTHROPIC_BASE_URL": "${baseAnth}",
+    "ANTHROPIC_API_KEY": "${key}"
+  }
+}</div>`,
+    cherrystudio: `
+      <div class="card-sub" style="margin-bottom:10px;">在 Cherry Studio / Chatbox / Open WebUI 中添加「OpenAI 兼容」供应商：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>API 地址 (Base URL): ${baseOpenAI}
+API 密钥 (API Key) : ${key}
+推荐模型           : qwen4-max / deepseek-v4-pro / glm-54 / kimi-k3.2-flash / minimax-m4</div>
+      <div class="card-sub" style="margin-top:10px;">💡 支持直接点击客户端里的「获取模型列表」自动拉取全部已启用模型。</div>`,
+    cline: `
+      <div class="card-sub" style="margin-bottom:10px;">在 VS Code 的 Cline / Roo Code 或 Cursor 中选择 <b>OpenAI Compatible</b>：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>API Provider : OpenAI Compatible
+Base URL     : ${baseOpenAI}
+API Key      : ${key}
+Model ID     : deepseek-v4-pro  (或 qwen4-max / glm-54 / kimi-k31)</div>`,
+    opencode: `
+      <div class="card-sub" style="margin-bottom:10px;">写入你自己的 OpenCode <code>opencode.json</code>：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>{
+  "provider": {
+    "neumate": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "NeuMate Proxy",
+      "options": {
+        "baseURL": "${baseOpenAI}",
+        "apiKey": "${key}"
+      },
+      "models": {
+        "qwen4-max": { "name": "Qwen4-Max" },
+        "deepseek-v4-pro": { "name": "DeepSeek-V4 Pro" },
+        "glm-54": { "name": "GLM-5.4" },
+        "kimi-k3.2-flash": { "name": "Kimi K3.2 Flash" },
+        "minimax-m4": { "name": "MiniMax-M4" }
+      }
+    }
+  }
+}</div>`,
+    python: `
+      <div class="card-sub" style="margin-bottom:8px;">Python OpenAI SDK：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>from openai import OpenAI
+
+client = OpenAI(base_url="${baseOpenAI}", api_key="${key}")
+resp = client.chat.completions.create(
+    model="deepseek-v4-pro",
+    messages=[{"role": "user", "content": "你好，介绍一下自己"}],
+)
+print(resp.choices[0].message.content)</div>
+      <div class="card-sub" style="margin:14px 0 8px;">cURL 快速测试：</div>
+      <div class="code-box"><button class="code-copy" onclick="copyCode(this)">复制</button>curl ${baseOpenAI}/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${key}" \\
+  -d '{"model":"qwen4-max","messages":[{"role":"user","content":"你好"}]}'</div>`,
+  };
+
+  $('clientGuideContent').innerHTML = blocks[state.clientTab] || '';
+}
+
+function copyCode(btn) {
+  const box = btn.parentElement;
+  const txt = box.textContent.replace(/^复制/, '').trim();
+  copyText(txt);
+}
+
+document.querySelectorAll('#clientTabs .tab').forEach((t) => {
+  t.onclick = () => {
+    document.querySelectorAll('#clientTabs .tab').forEach((x) => x.classList.remove('active'));
+    t.classList.add('active');
+    state.clientTab = t.dataset.client;
+    renderClientGuide();
+  };
+});
+
+// ==================== LOGS ====================
+async function loadLogs() {
+  try {
+    const r = await fetch('/admin/api/logs');
+    const d = await r.json();
+    state.logs = d.data || [];
+    $('navLogCount').textContent = state.logs.length;
+    if (state.page === 'logs') renderLogs();
+  } catch {}
+}
+
+function renderLogs() {
+  if (state.logs.length === 0) {
+    $('logsTbody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-3);padding:28px;">暂无请求日志</td></tr>';
+    return;
+  }
+  $('logsTbody').innerHTML = state.logs.map((l) => {
+    const dt = new Date(l.time);
+    const ts = dt.toLocaleTimeString('zh-CN', { hour12: false });
+    const protoBadge = l.protocol === 'Anthropic'
+      ? '<span class="badge badge-purple">Anthropic</span>'
+      : '<span class="badge badge-blue">OpenAI</span>';
+    const ok = l.status >= 200 && l.status < 300;
+    const statusBadge = `<span class="badge ${ok ? 'badge-green' : 'badge-red'}">${l.status}</span>`;
+    const modelStr = l.realModel && l.realModel !== l.requestedModel
+      ? `${escHtml(l.requestedModel)} <span style="color:var(--text-3);">→</span> ${escHtml(l.realModel)}`
+      : escHtml(l.requestedModel);
+    const errHtml = l.error ? `<div style="font-size:11px;color:var(--red);margin-top:2px;">${escHtml(l.error)}</div>` : '';
+    return `<tr>
+      <td class="mono" style="color:var(--text-2);white-space:nowrap;">${ts}</td>
+      <td><span class="badge badge-gray">${escHtml(l.keyName || '匿名')}</span></td>
+      <td><span class="badge badge-blue">${escHtml(l.accountName || '-')}</span></td>
+      <td>${protoBadge}</td>
+      <td class="mono">${modelStr}${errHtml}</td>
+      <td>${l.stream ? '<span class="badge badge-gray">SSE</span>' : '<span class="badge badge-gray">JSON</span>'}</td>
+      <td>${statusBadge}</td>
+      <td class="mono">${l.latencyMs || 0}ms</td>
+      <td class="mono" style="color:var(--text-2);">${l.totalTokens ? fmtNum(l.totalTokens) : '-'}</td>
+    </tr>`;
+  }).join('');
+}
+
+$('btnToggleLogPoll').onclick = () => {
+  state.logPolling = !state.logPolling;
+  $('btnToggleLogPoll').textContent = state.logPolling ? '⏸ 暂停刷新' : '▶ 恢复刷新';
+};
+$('btnClearLogs').onclick = async () => {
+  await fetch('/admin/api/logs', { method: 'DELETE' });
+  await loadLogs();
+  showToast('日志已清空');
+};
+
+// ==================== SETTINGS ====================
+function renderSettings() {
+  const cfg = state.overview?.config;
+  if (!cfg) return;
+  $('cfgHost').value = cfg.host || '127.0.0.1';
+  $('cfgPort').value = cfg.port || 18765;
+  $('cfgApiKey').value = cfg.apiKey || '';
+  $('cfgDefaultModel').value = cfg.defaultModel || 'qwen4-max';
+  $('cfgClaudeOpus').value = cfg.claudeModelMap?.opus || 'deepseek-v4-pro';
+  $('cfgClaudeSonnet').value = cfg.claudeModelMap?.sonnet || 'qwen4-max';
+  $('cfgClaudeHaiku').value = cfg.claudeModelMap?.haiku || 'kimi-k3.2-flash';
+
+  const aliasList = $('aliasList');
+  aliasList.innerHTML = '';
+  const entries = Object.entries(cfg.customAliases || {});
+  if (entries.length === 0) addAliasRow('', 'qwen4-max');
+  else entries.forEach(([k, v]) => addAliasRow(k, v));
+}
+
+function addAliasRow(alias = '', target = 'qwen4-max') {
+  const row = document.createElement('div');
+  row.className = 'alias-row';
+  row.innerHTML = `
+    <input class="input mono alias-key" placeholder="别名（如 gpt-4o）" value="${escHtml(alias)}" />
+    <span style="text-align:center;color:var(--text-3);">→</span>
+    <input class="input mono alias-val" placeholder="目标模型（如 qwen4-max）" value="${escHtml(target)}" />
+    <button class="btn btn-xs btn-danger" onclick="this.parentElement.remove()">删除</button>
+  `;
+  $('aliasList').appendChild(row);
+}
+
+$('btnAddAlias').onclick = () => addAliasRow('', 'qwen4-max');
+$('btnGenKey').onclick = () => {
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  $('cfgApiKey').value = 'sk-neumate-' + rand.slice(0, 24);
+};
+
+$('btnSaveConfig').onclick = async () => {
+  const customAliases = {};
+  document.querySelectorAll('#aliasList .alias-row').forEach((row) => {
+    const k = row.querySelector('.alias-key').value.trim();
+    const v = row.querySelector('.alias-val').value.trim();
+    if (k && v) customAliases[k] = v;
+  });
+
+  const payload = {
+    host: $('cfgHost').value,
+    port: parseInt($('cfgPort').value, 10) || 18765,
+    apiKey: $('cfgApiKey').value.trim(),
+    defaultModel: $('cfgDefaultModel').value,
+    claudeModelMap: {
+      opus: $('cfgClaudeOpus').value,
+      sonnet: $('cfgClaudeSonnet').value,
+      haiku: $('cfgClaudeHaiku').value,
+    },
+    customAliases,
+  };
+
+  const r = await fetch('/admin/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const d = await r.json();
+  if (d.ok) {
+    await loadOverview();
+    showToast(d.restartRequired ? '已保存！监听地址/端口变更请从托盘右键「重启网关服务」生效' : '设置已保存并立即生效！');
+  }
+};
+
+// Init
+(async () => {
+  await Promise.all([loadOverview(), loadAccounts(), loadModels(), loadKeys(), loadLogs()]);
+  renderClientGuide();
+  setInterval(() => {
+    if (state.logPolling) {
+      loadOverview();
+      loadLogs();
+      if (state.page === 'keys') loadKeys();
+      if (state.page === 'accounts') loadAccounts();
+    }
+  }, 3000);
+})();
+</script>
+</body>
+</html>
